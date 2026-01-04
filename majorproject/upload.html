@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Upload Video — Showstopper</title>
+<style>
+  :root{
+    --bg1:#080808;
+    --neon1:#00f0ff;
+    --neon2:#ff00d0;
+  }
+
+  html,body{
+    height:100%;margin:0;
+    font-family:Inter,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial;
+    color:#e8f9ff;
+  }
+  body{
+    background: radial-gradient(ellipse at 10% 10%, rgba(0,240,255,0.06), transparent 30%),
+                radial-gradient(ellipse at 90% 90%, rgba(255,0,208,0.04), transparent 30%),
+                linear-gradient(120deg,#020024 0%,#09092f 35%,#0b0c14 100%);
+    overflow:hidden;
+    display:flex;align-items:center;justify-content:center;
+  }
+
+  #particle-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;mix-blend-mode:screen;opacity:0.95;}
+  .stage{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:18px;padding:24px;width:100%;max-width:980px;box-sizing:border-box;}
+
+  .card{
+    position:relative;width:420px;padding:26px;border-radius:16px;
+    background:linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.02));
+    backdrop-filter:blur(8px)saturate(120%);
+    border:1px solid rgba(255,255,255,0.06);
+    box-shadow:0 10px 30px rgba(0,0,0,0.6),0 0 40px rgba(0,240,255,0.03) inset;
+  }
+
+  input,textarea,input[type=file]{
+    background:rgba(10,10,10,0.45);
+    border:1px solid rgba(255,255,255,0.06);
+    padding:12px;border-radius:10px;color:#e9f9ff;font-size:14px;width:100%;
+    outline:none;transition:box-shadow 200ms,border 200ms,transform 120ms;
+  }
+  input:focus,textarea:focus,input[type=file]:focus{
+    box-shadow:0 6px 24px rgba(0,240,255,0.08),0 0 18px rgba(0,240,255,0.06);
+    border:1px solid rgba(0,240,255,0.65);transform:translateY(-2px);
+  }
+  textarea{min-height:86px;resize:vertical;}
+
+  /* 🚀 The animated upload button */
+  .cta{
+    margin-top:10px;
+    background:linear-gradient(90deg,var(--neon1),var(--neon2));
+    border:none;color:#06060a;font-weight:800;
+    padding:14px;border-radius:14px;font-size:16px;cursor:pointer;width:100%;
+    box-shadow:0 10px 30px rgba(0,0,0,0.55),0 0 40px rgba(0,240,255,0.12);
+    transition:transform 160ms ease, box-shadow 160ms;
+    position:relative;overflow:hidden;
+  }
+  .cta::after{
+    content:'';position:absolute;inset:0;border-radius:inherit;
+    background:radial-gradient(circle,rgba(255,255,255,0.2),transparent 60%);
+    opacity:0;transition:opacity .3s;
+  }
+  .cta:active::after{opacity:1;}
+  .cta:hover{transform:translateY(-5px) scale(1.02);box-shadow:0 20px 40px rgba(0,0,0,0.6),0 0 60px rgba(255,0,208,0.14);}
+
+  .pulse-ring{
+    position:absolute;inset:-5px;border-radius:inherit;
+    border:2px solid var(--neon1);
+    opacity:0;pointer-events:none;
+    animation:pulse 1.5s infinite ease-in-out;
+  }
+  @keyframes pulse{
+    0%{opacity:0.8;transform:scale(1);}
+    100%{opacity:0;transform:scale(1.6);}
+  }
+
+  .back{
+    position:fixed;left:22px;top:22px;z-index:3;
+    background:rgba(255,255,255,0.06);padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.06);
+    color:#e8f9ff;cursor:pointer;backdrop-filter:blur(6px);
+  }
+  .hint{font-size:12px;color:rgba(230,250,255,0.7);margin-top:10px;text-align:center;}
+  #confetti-canvas{position:fixed;inset:0;z-index:9999;pointer-events:none;display:none;}
+
+  /* Shake for deepfake */
+  @keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-5px);}50%{transform:translateX(5px);}75%{transform:translateX(-3px);} }
+</style>
+</head>
+<body>
+<canvas id="particle-canvas"></canvas>
+<button class="back" onclick="location.href='/home.html'">⬅ Home</button>
+
+<div class="stage">
+  <div class="card">
+    <form id="uploadForm" enctype="multipart/form-data" novalidate>
+      <label>Video Title</label>
+      <input type="text" name="title" placeholder="Enter a jaw-dropping title" required>
+
+      <label>Description</label>
+      <textarea name="description" placeholder="What will shock them?" required></textarea>
+
+      <label>Choose Video</label>
+      <input type="file" name="video" accept="video/*" required>
+
+      <button class="cta" type="submit" id="uploadButton">
+        UPLOAD & RUN MODEL
+        <span class="pulse-ring" id="pulse"></span>
+      </button>
+      <div class="hint">Max 100 MB • Model runs before posting</div>
+      <p id="statusText" style="margin-top:12px;text-align:center;color:#cfefff;font-weight:700;display:none;"></p>
+    </form>
+  </div>
+</div>
+
+<canvas id="confetti-canvas"></canvas>
+
+<!-- (optional) futuristic whoosh sound -->
+<audio id="whoosh" src="https://cdn.pixabay.com/download/audio/2023/07/28/audio_8e62c7e88e.mp3?filename=ai-scan-140591.mp3"></audio>
+
+<script>
+function rand(min,max){return Math.random()*(max-min)+min}
+
+/* ---- Background particles ---- */
+const canvas = document.getElementById("particle-canvas");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+const particles = [];
+const numParticles = 80; // same as login
+
+class Particle {
+  constructor() {
+    this.x = Math.random() * canvas.width;
+    this.y = Math.random() * canvas.height;
+    this.size = Math.random() * 4 + 1;
+    this.speedX = (Math.random() - 0.5) * 0.7;
+    this.speedY = (Math.random() - 0.5) * 0.7;
+    this.color = `hsla(${Math.random() * 360}, 100%, 60%, 0.8)`;
+  }
+  update() {
+    this.x += this.speedX;
+    this.y += this.speedY;
+    if (this.x < 0 || this.x > canvas.width) this.speedX *= -1;
+    if (this.y < 0 || this.y > canvas.height) this.speedY *= -1;
+  }
+  draw() {
+    ctx.beginPath();
+    ctx.fillStyle = this.color;
+    ctx.shadowColor = this.color;
+    ctx.shadowBlur = 20;
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+for (let i = 0; i < numParticles; i++) particles.push(new Particle());
+
+function animate() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles.forEach(p => { p.update(); p.draw(); });
+  requestAnimationFrame(animate);
+}
+
+animate();
+
+
+/* ---- Upload Logic ---- */
+const form=document.getElementById('uploadForm');
+const uploadButton=document.getElementById('uploadButton');
+const statusText=document.getElementById('statusText');
+const pulse=document.getElementById('pulse');
+const whoosh=document.getElementById('whoosh');
+function showStatus(t,color='#dffcff'){statusText.style.display='block';statusText.textContent=t;statusText.style.color=color;}
+
+form.addEventListener('submit',async(e)=>{
+  e.preventDefault();
+  const file=form.querySelector('input[type=file]').files[0];
+  if(!file){alert('Pick a video first');return;}
+  if(file.size>100*1024*1024){alert('Too large (>100MB)');return;}
+
+  uploadButton.disabled=true;
+  whoosh.play(); // sound
+  pulse.style.opacity='1'; // show pulse ring
+  uploadButton.textContent='⏳ MODEL RUNNING…';
+  showStatus('AI model analyzing your video...');
+
+  let dots=0;
+  const anim=setInterval(()=>{dots=(dots+1)%4;uploadButton.textContent='⏳ MODEL RUNNING'+'.'.repeat(dots);},400);
+
+  try{
+    const formData=new FormData(form);
+    const res=await fetch('/upload',{method:'POST',body:formData});
+    clearInterval(anim);pulse.style.opacity='0';
+    const result=await res.json();
+
+    if(result.deepfakeDetected){
+      uploadButton.disabled=false;
+      uploadButton.textContent='UPLOAD & RUN MODEL';
+      showStatus('🚫 Deepfake detected — cannot post this video.','#ff4d6d');
+      uploadButton.style.animation='shake .4s';
+      setTimeout(()=>uploadButton.style.animation='',600);
+    }else{
+      uploadButton.textContent='✅ UPLOAD COMPLETE';
+      showStatus('Upload successful — launching confetti!','#b8ffdd');
+      spawnConfetti(innerWidth/2,innerHeight/3);
+      setTimeout(()=>location.href='/home.html',1800);
+    }
+  }catch(err){
+    clearInterval(anim);pulse.style.opacity='0';
+    uploadButton.disabled=false;uploadButton.textContent='UPLOAD & RUN MODEL';
+    showStatus('Network error — cannot upload now.','#ffb3c9');
+  }
+});
+
+/* ---- Confetti ---- */
+const cCanvas=document.getElementById('confetti-canvas'),cctx=cCanvas.getContext('2d');
+let cw=cCanvas.width=innerWidth,ch=cCanvas.height=innerHeight;
+function spawnConfetti(x,y){
+  cCanvas.style.display='block';
+  const colors=['#00f0ff','#ff00d0','#ffd800','#3cffb6','#ffffff'];
+  const pieces=Array.from({length:160},()=>({x,y,vx:rand(-8,8),vy:rand(-12,-2),size:Math.random()>0.7?8:5,rot:rand(0,360),color:colors[Math.floor(rand(0,colors.length))],g:0.42+Math.random()*0.3,d:0.995}));
+  let frames=0;
+  const anim=setInterval(()=>{
+    frames++;cctx.clearRect(0,0,cw,ch);
+    for(const p of pieces){p.vy+=p.g;p.vx*=p.d;p.x+=p.vx;p.y+=p.vy;p.rot+=p.vx*0.05;
+      cctx.save();cctx.translate(p.x,p.y);cctx.rotate(p.rot*Math.PI/180);
+      cctx.fillStyle=p.color;cctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*0.6);cctx.restore();}
+    if(frames>160){clearInterval(anim);setTimeout(()=>{cctx.clearRect(0,0,cw,ch);cCanvas.style.display='none';},800);}
+  },1000/60);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SocialTube | Home</title>
+<style>
+  :root {
+    --neon1: #00f0ff;
+    --neon2: #ff00d0;
+  }
+  * {
+    box-sizing: border-box;
+    font-family: 'Poppins', sans-serif;
+    transition: 0.2s ease;
+  }
+  body {
+    margin: 0;
+    color: #e8f9ff;
+    background: radial-gradient(ellipse at 10% 10%, rgba(0,240,255,0.06), transparent 30%),
+                radial-gradient(ellipse at 90% 90%, rgba(255,0,208,0.05), transparent 30%),
+                linear-gradient(120deg,#020024 0%,#09092f 35%,#0b0c14 100%);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  #particle-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    opacity: 0.9;
+  }
+
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(10, 10, 20, 0.6);
+    backdrop-filter: blur(16px) saturate(180%);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 28px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .logo {
+    font-size: 26px; font-weight: 800;
+    background: linear-gradient(90deg,var(--neon1),var(--neon2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    cursor: pointer;
+  }
+  .search-bar input {
+    width: 360px;
+    padding: 10px 16px;
+    border-radius: 25px;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.05);
+    color: #fff;
+    outline: none;
+  }
+  .upload-btn {
+    background: linear-gradient(90deg, var(--neon1), var(--neon2));
+    border: none;
+    color: #06060a;
+    font-weight: 700;
+    padding: 9px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+    margin-left: 10px;
+  }
+
+  .profile {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: linear-gradient(145deg, #20202c, #0d0d12);
+    border: 2px solid rgba(255,255,255,0.1);
+    margin-left: 12px;
+  }
+
+  .container {
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 36px;
+    padding: 60px 50px;
+  }
+
+  .video-card {
+    position: relative;
+    background: rgba(255,255,255,0.04);
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    backdrop-filter: blur(10px);
+  }
+  video {
+    width: 100%;
+    height: 240px;
+    object-fit: contain;
+    background-color: #000;
+    cursor: pointer;
+  }
+
+  .fullscreen-btn {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    background: rgba(0,0,0,0.6);
+    color: var(--neon1);
+    border: none;
+    border-radius: 50%;
+    width: 36px; height: 36px;
+    font-size: 18px;
+    cursor: pointer;
+  }
+
+  .video-info { padding: 16px 18px; }
+  .video-title {
+    font-weight: 700; font-size: 17px;
+    color: #e8f9ff; margin-bottom: 8px;
+    text-overflow: ellipsis; overflow: hidden; white-space: nowrap;
+  }
+  .channel {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 13px; color: #bbb;
+  }
+  .channel img {
+    width: 30px; height: 30px; border-radius: 50%;
+  }
+
+  .follow-btn {
+    background: none; border: 1px solid var(--neon1); color: var(--neon1);
+    border-radius: 20px; padding: 3px 10px; font-size: 12px; cursor: pointer;
+  }
+  .follow-btn.following { background: var(--neon1); color: #0a0a10; }
+
+  .actions {
+    display: flex; justify-content: space-around;
+    padding: 12px 16px; border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .actions button {
+    border: none; background: none; color: #ddd; cursor: pointer;
+    display: flex; align-items: center; gap: 6px; font-weight: 600;
+  }
+  .actions button:hover { color: var(--neon1); }
+  .like-button.liked { color: #ff4d6d; }
+
+  .comments {
+    display: none; border-top: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.03); padding: 12px 16px;
+  }
+  .comment-box {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+  }
+  .comment-box input {
+    flex: 1; padding: 8px; border-radius: 6px; border: 1px solid #ccc;
+    font-size: 14px;
+  }
+  .comment-box button {
+    background: linear-gradient(90deg,var(--neon1),var(--neon2));
+    border:none;color:#000;font-weight:600;padding:6px 10px;border-radius:6px;cursor:pointer;
+  }
+  .comment-list p {
+    margin: 5px 0; font-size: 14px; color: #e8f9ff;
+  }
+</style>
+</head>
+<body>
+<canvas id="particle-canvas"></canvas>
+
+<header>
+  <div class="logo" onclick="location.reload()">SocialTube</div>
+  <div class="search-bar"><input type="text" id="searchInput" placeholder="Search videos..."></div>
+  <span id="welcomeUser"></span>
+
+  <div class="right-group">
+    <button class="upload-btn" onclick="location.href='/upload.html'">⬆post</button>
+    <button class="upload-btn" onclick="location.href='/logout'">Logout</button>
+    <div class="profile"></div>
+  </div>
+</header>
+
+<div class="container" id="videoContainer">Loading videos...</div>
+
+<script>
+/* ---- BACKGROUND PARTICLES ---- */
+const canvas = document.getElementById("particle-canvas");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+const particles = [];
+const numParticles = 80; // same as login
+
+class Particle {
+  constructor() {
+    this.x = Math.random() * canvas.width;
+    this.y = Math.random() * canvas.height;
+    this.size = Math.random() * 4 + 1;
+    this.speedX = (Math.random() - 0.5) * 0.7;
+    this.speedY = (Math.random() - 0.5) * 0.7;
+    this.color = `hsla(${Math.random() * 360}, 100%, 60%, 0.8)`;
+  }
+  update() {
+    this.x += this.speedX;
+    this.y += this.speedY;
+    if (this.x < 0 || this.x > canvas.width) this.speedX *= -1;
+    if (this.y < 0 || this.y > canvas.height) this.speedY *= -1;
+  }
+  draw() {
+    ctx.beginPath();
+    ctx.fillStyle = this.color;
+    ctx.shadowColor = this.color;
+    ctx.shadowBlur = 20;
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+for (let i = 0; i < numParticles; i++) particles.push(new Particle());
+
+function animate() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles.forEach(p => { p.update(); p.draw(); });
+  requestAnimationFrame(animate);
+}
+
+animate();
+
+
+/* ---- LOAD VIDEOS ---- */
+let allVideos = [];
+async function loadVideos(){
+  const container=document.getElementById('videoContainer');
+  container.innerHTML="<p style='text-align:center;color:#ccc;'>Loading...</p>";
+  try{
+    const res=await fetch('/videos');
+    const videos=await res.json();
+    allVideos = videos;
+    renderVideos(videos);
+  }catch{
+    container.innerHTML="<p style='text-align:center;color:red;'>Error loading videos.</p>";
+  }
+}
+
+function renderVideos(videos){
+  const container=document.getElementById('videoContainer');
+  container.innerHTML='';
+  videos.forEach(v=>{
+    const card=document.createElement('div');
+    card.className='video-card';
+    card.innerHTML=`
+      <video src="/uploads/${encodeURIComponent(v.filename)}" data-id="${v._id}" data-views="${v.views}"></video>
+      <button class="fullscreen-btn">⛶</button>
+      <div class="video-info">
+        <div class="video-title">${escapeHtml(v.title||'Untitled')}</div>
+        <div class="channel">
+          <img src="https://api.dicebear.com/9.x/personas/svg?seed=${encodeURIComponent(v.uploadedBy||'user')}" />
+          <span>${escapeHtml(v.uploadedBy||'Unknown')}</span>
+          <button class="follow-btn" data-email="${v.email}">Follow</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="like-button ${v.liked?'liked':''}" data-id="${v._id}">❤️ <span>${v.likes||0}</span></button>
+        <button class="share-button" data-id="${v._id}">🔗 <span>${v.shares||0}</span></button>
+        <button class="comment-button">💬 ${v.comments?.length||0}</button>
+        <span class="view-count">👁️ ${v.views||0}</span>
+      </div>
+      <div class="comments">
+        <div class="comment-box">
+          <input placeholder="Add a comment..." />
+          <button>Post</button>
+        </div>
+        <div class="comment-list">
+          ${v.comments.map(c=>`<p><b>${escapeHtml(c.user)}</b>: ${escapeHtml(c.text)}</p>`).join('')}
+        </div>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function escapeHtml(t){return t.replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+
+/* ---- VIDEO PLAY / FULLSCREEN ---- */
+document.addEventListener('click', async e => {
+  if (e.target.tagName === 'VIDEO') {
+    const v = e.target;
+    const viewElem = v.closest('.video-card').querySelector('.view-count');
+
+    if (v.paused) {
+      document.querySelectorAll('video').forEach(x => { if (x !== v) x.pause(); });
+      v.play();
+
+    } else {
+      v.pause();
+    }
+  }
+
+  if (e.target.classList.contains('fullscreen-btn')) {
+    const v = e.target.parentElement.querySelector('video');
+    if (v.requestFullscreen) v.requestFullscreen();
+    v.play();
+  }
+});
+
+/* ---- LIKE ---- */
+document.addEventListener('click',async e=>{
+  const btn=e.target.closest('.like-button');
+  if(!btn)return;
+  const id=btn.dataset.id;
+  const liked=btn.classList.toggle('liked');
+  const res=await fetch(`/like/${id}`,{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:liked?'like':'unlike'})
+  });
+  const data=await res.json();
+  btn.querySelector('span').textContent=data.likes;
+});
+
+/* ---- COMMENT ---- */
+document.addEventListener('click',async e=>{
+  if(e.target.classList.contains('comment-button')){
+    const comments=e.target.closest('.video-card').querySelector('.comments');
+    comments.style.display=comments.style.display==='block'?'none':'block';
+  }
+  if(e.target.textContent==='Post'){
+    const card=e.target.closest('.video-card');
+    const id=card.querySelector('.like-button').dataset.id;
+    const input=card.querySelector('.comment-box input');
+    const text=input.value.trim();
+    if(!text)return;
+    const res=await fetch(`/comment/${id}`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text})
+    });
+    const comments=await res.json();
+    const list=card.querySelector('.comment-list');
+    list.innerHTML=comments.map(c=>`<p><b>${escapeHtml(c.user)}</b>: ${escapeHtml(c.text)}</p>`).join('');
+    input.value='';
+  }
+});
+
+
+async function loadUser() {
+  const res = await fetch("/me");
+  const data = await res.json();
+  document.getElementById("welcomeUser").textContent = `Hi, ${data.name}`;
+}
+
+loadUser();
+
+/* ---- SHARE ---- */
+document.addEventListener('click',async e=>{
+  const btn=e.target.closest('.share-button');
+  if(!btn)return;
+  const id=btn.dataset.id;
+  const videoSrc=btn.closest('.video-card').querySelector('video').src;
+  try{
+    if(navigator.share){
+      await navigator.share({title:'Watch this video',url:videoSrc});
+    }else{
+      await navigator.clipboard.writeText(videoSrc);
+      alert('Video link copied!');
+    }
+    const res=await fetch(`/share/${id}`,{method:'POST'});
+    const data=await res.json();
+    btn.querySelector('span').textContent=data.shares;
+  }catch(err){console.error(err);}
+});
+
+/* ---- FOLLOW ---- */
+document.addEventListener('click',async e=>{
+  const btn=e.target.closest('.follow-btn');
+  if(!btn)return;
+  const email=btn.dataset.email;
+  const following=btn.classList.toggle('following');
+  btn.textContent=following?'Following':'Follow';
+  await fetch('/follow',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({targetEmail:email,action:following?'follow':'unfollow'})
+  });
+});
+
+/* ---- SEARCH ---- */
+document.getElementById('searchInput').addEventListener('input', e=>{
+  const q=e.target.value.toLowerCase();
+  const filtered = allVideos.filter(v=>{
+    const title = (v.title||'').toLowerCase();
+    const uploader = (v.uploadedBy||'').toLowerCase();
+    return title.includes(q) || uploader.includes(q);
+  });
+  renderVideos(filtered);
+});
+
+/* ---- FIXED VIEW COUNT ---- */
+document.addEventListener("play", async (event) => {
+    const v = event.target;
+
+    // only handle <video> elements
+    if (v.tagName !== "VIDEO") return;
+
+    const card = v.closest(".video-card");
+    if (!card) return;
+
+    const viewElem = card.querySelector(".view-count");
+
+    try {
+        const res = await fetch(`/view/${v.dataset.id}`, { method: "POST" });
+        const data = await res.json();
+
+        if (data.success) {
+            viewElem.textContent = `👁️ ${data.views}`;
+        }
+    } catch (err) {
+        console.error("View update failed:", err);
+    }
+}, true);
+
+
+
+loadVideos();
+</script>
+</body>
+</html>
